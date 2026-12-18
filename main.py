@@ -41,7 +41,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("مرتب‌ساز الفبایی اراضی جهاد کشاورزی (KMZ)")
-        self.resize(1040, 650)
+        self.resize(1100, 660)
 
         self.organizer: Optional[KmlVillageOrganizer] = None
         self.filtered_farmers: List[FarmerGroup] = []
@@ -56,7 +56,7 @@ class MainWindow(QMainWindow):
         layout.setSpacing(12)
         layout.setContentsMargins(16, 16, 16, 16)
 
-        # انتخاب فایل ورودی و ستون نام مالک
+        # انتخاب فایل ورودی، ستون نام مالک و ترتیب نام
         top_bar = QHBoxLayout()
         self.btn_open = QPushButton("📂 انتخاب فایل KMZ / KML روستا")
         self.btn_open.setMinimumHeight(40)
@@ -67,16 +67,28 @@ class MainWindow(QMainWindow):
 
         lbl_field = QLabel("ستون نام مالک:")
         self.combo_owner_field = QComboBox()
-        self.combo_owner_field.setMinimumWidth(180)
+        self.combo_owner_field.setMinimumWidth(160)
         self.combo_owner_field.setMinimumHeight(34)
         self.combo_owner_field.addItem("تشخیص خودکار", None)
         self.combo_owner_field.setEnabled(False)
-        self.combo_owner_field.currentIndexChanged.connect(self.on_owner_field_changed)
+        self.combo_owner_field.currentIndexChanged.connect(self.on_options_changed)
+
+        lbl_order = QLabel("ترتیب نام:")
+        self.combo_name_order = QComboBox()
+        self.combo_name_order.setMinimumWidth(160)
+        self.combo_name_order.setMinimumHeight(34)
+        self.combo_name_order.addItem("تشخیص خودکار", "auto")
+        self.combo_name_order.addItem("نام خانوادگی + نام", "last_first")
+        self.combo_name_order.addItem("نام + نام خانوادگی", "first_last")
+        self.combo_name_order.setEnabled(False)
+        self.combo_name_order.currentIndexChanged.connect(self.on_options_changed)
 
         top_bar.addWidget(self.btn_open)
         top_bar.addWidget(self.lbl_file, stretch=1)
         top_bar.addWidget(lbl_field)
         top_bar.addWidget(self.combo_owner_field)
+        top_bar.addWidget(lbl_order)
+        top_bar.addWidget(self.combo_name_order)
         layout.addLayout(top_bar)
 
         # جستجو و دکمه ذخیره خروجی مرتب‌شده
@@ -160,14 +172,20 @@ class MainWindow(QMainWindow):
         self.combo_owner_field.setEnabled(len(organizer.detected_fields) > 0)
         self.combo_owner_field.blockSignals(False)
 
+        self.combo_name_order.blockSignals(True)
+        self.combo_name_order.setCurrentIndex(0)
+        self.combo_name_order.setEnabled(has_data)
+        self.combo_name_order.blockSignals(False)
+
         self.search_input.clear()
         self.apply_filter()
 
-    def on_owner_field_changed(self):
+    def on_options_changed(self):
         if not self.organizer:
             return
         selected_field = self.combo_owner_field.currentData()
-        self.organizer.reorganize(owner_field=selected_field)
+        selected_order = self.combo_name_order.currentData()
+        self.organizer.reorganize(owner_field=selected_field, name_order=selected_order)
         self.saved_output_path = None
         self.btn_launch.setEnabled(False)
         self.apply_filter()
@@ -185,22 +203,24 @@ class MainWindow(QMainWindow):
                 for f in self.organizer.farmers
                 if query in normalize_persian(f.full_name).lower()
                 or query in f.letter
+                or query in normalize_persian(f.last_name).lower()
                 or query in normalize_persian(f.item_names).lower()
             ]
 
         self._populate_table()
-        folder_state = (
-            "یافت شد (موارد به پوشه‌های الفبایی کنار آن منتقل می‌شوند)"
-            if self.organizer.has_ownership_folder
-            else "یافت نشد (در ریشه فایل مرتب می‌شود)"
+        order_label = (
+            "نام خانوادگی + نام"
+            if self.organizer.detected_name_order == "last_first"
+            else "نام + نام خانوادگی"
         )
+        folder_state = "یافت شد" if self.organizer.has_ownership_folder else "یافت نشد"
         extra = (
             f" | بدون نام مالک: {len(self.organizer.unclassified_items)} مورد"
             if self.organizer.unclassified_items
             else ""
         )
         self.lbl_status.setText(
-            f"پوشه حد مالکیت: {folder_state} | "
+            f"حد مالکیت: {folder_state} | ترتیب نام: {order_label} | "
             f"کشاورزان: {len(self.organizer.farmers)} | "
             f"پوشه‌های حرف: {self.organizer.letter_count} | "
             f"کل موارد: {self.organizer.total_items}{extra}"
