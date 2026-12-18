@@ -1,4 +1,5 @@
 import copy
+import html
 import io
 import os
 import re
@@ -6,6 +7,7 @@ import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -68,9 +70,25 @@ PARCEL_LINE_WIDTH = "2"
 UNCLASSIFIED_FOLDER_NAME = "سایر (بدون نام مالک)"
 
 DIACRITICS_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
-PERSIAN_CHAR_RE = re.compile(r"[\u0600-\u06FF]")
+PERSIAN_LETTER_RE = re.compile(r"[آاأإبپتثجچحخدذرزژسشصضطظعغفقکگلمنوؤهةیئ]")
+EDGE_NON_LETTER_RE = re.compile(
+    r"^[^آاأإبپتثجچحخدذرزژسشصضطظعغفقکگلمنوؤهةیئ]+|[^آاأإبپتثجچحخدذرزژسشصضطظعغفقکگلمنوؤهةیئ]+$"
+)
 PARENS_RE = re.compile(r"\([^)]*\)")
 RED_STYLE_SUFFIX_RE = re.compile(r"_red_w2(?:_\d+)?$")
+
+NON_OWNER_KEY_WORDS = (
+    "کد", "شماره", "ملی", "تلفن", "موبایل", "همراه", "آدرس", "نشانی",
+    "پدر", "روستا", "دهستان", "بخش", "شهرستان", "استان", "مساحت",
+    "محصول", "کشت", "نوع", "وضعیت", "مالکیت", "پلاک", "قطعه", "اراضی",
+    "مختصات", "تاریخ", "توضیح", "ملاحظات", "کاربری", "آبیاری",
+    "id", "code", "area", "crop", "village", "father", "phone",
+    "mobile", "address", "type", "status", "ownership", "parcel",
+)
+
+GENERIC_CONTAINER_WORDS = (
+    "روستا", "اراضی", "قطعات", "محدوده", "لایه", "پلاک", "نقشه", "زمین",
+)
 
 
 def normalize_persian(text: str) -> str:
@@ -90,6 +108,12 @@ def normalize_persian(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def normalize_field_key(key: str) -> str:
+    k = normalize_persian(key).lower()
+    k = re.sub(r"[_\-./\\:]+", " ", k)
+    return re.sub(r"\s+", " ", k).strip()
+
+
 def is_alphabet_folder_name(name: str) -> bool:
     """تشخیص پوشه‌های الفبایی قبلی مثل 'الف'، 'ب پ ت ث' یا 'دذرزژ'"""
     norm = normalize_persian(name)
@@ -106,17 +130,21 @@ def is_alphabet_folder_name(name: str) -> bool:
 
 
 def is_ownership_folder_name(name: str) -> bool:
-    return "حد مالکیت" in normalize_persian(name)
+    norm = normalize_persian(name).replace(" ", "")
+    return "حدمالکیت" in norm or "حدودمالکیت" in norm
 
 
 def extract_last_name(full_name: str) -> str:
-    """استخراج نام خانوادگی از ساختار (نام + نام خانوادگی)"""
+    """استخراج نام خانوادگی از ساختار (نام + نام خانوادگی) بدون خطا روی اعداد فارسی"""
     cleaned = normalize_persian(PARENS_RE.sub(" ", full_name))
-    parts = [p for p in cleaned.split(" ") if PERSIAN_CHAR_RE.search(p)]
-    if parts:
-        return parts[-1]
-    raw_parts = cleaned.split(" ")
-    return raw_parts[-1] if raw_parts else ""
+    letter_tokens: List[str] = []
+    for raw_tok in cleaned.split(" "):
+        trimmed = EDGE_NON_LETTER_RE.sub("", raw_tok)
+        if trimmed and PERSIAN_LETTER_RE.search(trimmed):
+            letter_tokens.append(trimmed)
+    if letter_tokens:
+        return letter_tokens[-1]
+    return ""
 
 
 def get_letter_folder(last_name: str) -> str:
@@ -149,6 +177,170 @@ def child_text(elem: ET.Element, target_tag: str) -> str:
     if child is not None and child.text:
         return child.text.strip()
     return ""
+
+
+class _NestedHtmlTableParser(HTMLParser):
+    """استخراج جفت‌های (کلید، مقدار) از جداول HTML ساده و تودرتو در description"""
+
+    def __init__(self):
+        super().__init__()
+        self._row_stack: List[List[str]] = []
+        self._cell_stack: List[List[str]] = []
+        self.pairs: List[Tuple[str, str]] = []
+
+    def handle_starttag(self, tag: str, attrs):
+        t = tag.lower()
+        if t == "tr":
+            self._row_stack.append([])
+        elif t in ("td", "th"):
+            self._cell_stack.append([])
+        elif t == "br" and self._cell_stack:
+            self._cell_stack[-1].append(" ")
+
+    def handle_endtag(self, tag: str):
+        t = tag.lower()
+        if t in ("td", "th") and self._cell_stack:
+            cell_text = normalize_persian("".join(self._cell_stack.pop()))
+            if self._row_stack:
+                self._row_stack[-1].append(cell_text)
+        elif t == "tr" and self._row_stack:
+            row = self._row_stack.pop()
+            if len(row) >= 2 and row[0] and row[1] and row[0] != row[1]:
+                self.pairs.append((row[0], row[1]))
+
+    def handle_data(self, data: str):
+        if self._cell_stack:
+            self._cell_stack[-1].append(data)
+
+
+def _extract_fields_from_leaf(elem: ET.Element) -> Dict[str, str]:
+    """استخراج تمام فیلدهای توصیفی از ExtendedData و جدول/متن داخل description"""
+    fields: Dict[str, str] = {}
+
+    for sub in elem.iter():
+        tag = strip_ns(sub.tag)
+        if tag == "SimpleData":
+            k = normalize_persian(sub.attrib.get("name", ""))
+            v = normalize_persian(sub.text or "")
+            if k and v:
+                fields[k] = v
+        elif tag == "Data":
+            raw_name = normalize_persian(sub.attrib.get("name", ""))
+            display_name = normalize_persian(child_text(sub, "displayName"))
+            v = normalize_persian(child_text(sub, "value"))
+            if v:
+                if display_name:
+                    fields[display_name] = v
+                if raw_name and raw_name not in fields:
+                    fields[raw_name] = v
+
+    desc = child_text(elem, "description")
+    if desc:
+        if "<tr" in desc.lower() or "<td" in desc.lower():
+            parser = _NestedHtmlTableParser()
+            try:
+                parser.feed(desc)
+                parser.close()
+            except Exception:
+                pass
+            for k, v in parser.pairs:
+                if k and v and k not in fields:
+                    fields[k] = v
+
+        plain = re.sub(r"(?i)<(?:br\s*/?|/p|/div|/li|/tr)>", "\n", desc)
+        plain = re.sub(r"<[^>]+>", " ", plain)
+        plain = html.unescape(plain)
+        for line in plain.splitlines():
+            clean_line = normalize_persian(line)
+            match = re.match(r"^([^:=\-]{1,50})\s*[:=]\s*(.+)$", clean_line)
+            if match:
+                k = match.group(1).strip()
+                v = match.group(2).strip()
+                if k and v and k not in fields:
+                    fields[k] = v
+
+    return fields
+
+
+def _is_non_owner_key(norm_key: str) -> bool:
+    tokens = norm_key.split(" ")
+    for bad in NON_OWNER_KEY_WORDS:
+        if bad in tokens or (len(bad) >= 4 and bad in norm_key):
+            return True
+    return False
+
+
+def _pick_owner_from_fields(
+    fields: Dict[str, str], forced_field: Optional[str] = None
+) -> Optional[str]:
+    if not fields:
+        return None
+
+    if forced_field:
+        if forced_field in fields:
+            val = normalize_persian(fields[forced_field])
+            return val if PERSIAN_LETTER_RE.search(val) else None
+        forced_norm = normalize_field_key(forced_field)
+        for raw_k, raw_v in fields.items():
+            if normalize_field_key(raw_k) == forced_norm:
+                val = normalize_persian(raw_v)
+                return val if PERSIAN_LETTER_RE.search(val) else None
+        return None
+
+    norm_entries: List[Tuple[str, str]] = []
+    for raw_k, raw_v in fields.items():
+        val = normalize_persian(raw_v)
+        if not PERSIAN_LETTER_RE.search(val):
+            continue
+        nk = normalize_field_key(raw_k)
+        if not nk or _is_non_owner_key(nk):
+            continue
+        norm_entries.append((nk, val))
+
+    # ۱. کلیدهای صریح نام کامل مالک / بهره‌بردار
+    full_name_keys = (
+        "نام و نام خانوادگی", "نام نام خانوادگی", "نام و فامیلی", "نام فامیلی",
+        "نام و شهرت", "نام شهرت", "نام کامل", "نام مالک", "نام بهره بردار",
+        "نام کشاورز", "نام متصرف", "نام صاحب", "مالک", "بهره بردار",
+        "کشاورز", "متصرف", "صاحب زمین", "صاحب ملک",
+        "full name", "fullname", "owner name", "owner", "farmer name", "farmer",
+        "malek", "nam malek", "name malek", "bahrebardar", "bahre bardar",
+        "name family", "nam famil", "nam family", "name famil", "nam va famil",
+        "saheb", "motesaref",
+    )
+    for target in full_name_keys:
+        for nk, val in norm_entries:
+            if nk == target or target in nk:
+                return val
+
+    # ۲. ترکیب فیلدهای جداگانه نام + نام خانوادگی
+    first_val = ""
+    last_val = ""
+    last_keys = (
+        "نام خانوادگی", "خانوادگی", "فامیلی", "فامیل", "شهرت",
+        "family", "famil", "last name", "lastname", "lname", "l name", "surname", "shohrat",
+    )
+    first_exact = {
+        "نام", "نام کوچک", "نام فرد", "نام شخص",
+        "first", "first name", "firstname", "fname", "f name", "nam", "name",
+    }
+
+    for nk, val in norm_entries:
+        if not last_val and any(lk == nk or lk in nk for lk in last_keys):
+            last_val = val
+        elif not first_val and nk in first_exact:
+            first_val = val
+
+    if first_val and last_val:
+        if last_val in first_val:
+            return first_val
+        return f"{first_val} {last_val}"
+    if last_val:
+        return last_val
+    if first_val:
+        return first_val
+
+    return None
 
 
 def _unique_style_id(base_id: str, used_ids: Set[str]) -> str:
@@ -398,7 +590,6 @@ def _sanitize_kml_xml(raw_bytes: bytes) -> bytes:
         flags=re.IGNORECASE,
     )
 
-    # پیدا کردن موقعیت تگ ریشه (رد شدن از هدر XML و کامنت‌ها)
     pos = 0
     n = len(text)
     while pos < n:
@@ -433,7 +624,6 @@ def _sanitize_kml_xml(raw_bytes: bytes) -> bytes:
     root_tag = text[pos : gt_idx + 1]
     root_declared = set(re.findall(r"\bxmlns:([A-Za-z_][\w.-]*)\s*=", root_tag))
 
-    # اسکن کل فایل (به‌جز CDATA و کامنت‌ها) برای پیدا کردن پیشوندهای استفاده‌شده
     scan_text = re.sub(r"<!\[CDATA\[.*?\]\]>", "", text, flags=re.DOTALL)
     scan_text = re.sub(r"<!--.*?-->", "", scan_text, flags=re.DOTALL)
 
@@ -504,67 +694,6 @@ def _find_main_kml_entry(zf: zipfile.ZipFile) -> str:
     return kml_names[0]
 
 
-def _extract_owner_from_leaf(elem: ET.Element) -> Optional[str]:
-    """استخراج نام مالک از نام آیتم، ExtendedData یا description (در صورت وجود)"""
-    name = normalize_persian(child_text(elem, "name"))
-    if name and PERSIAN_CHAR_RE.search(name) and name not in ("بدون نام", "سایر"):
-        return name
-
-    fields: Dict[str, str] = {}
-    for sub in elem.iter():
-        tag = strip_ns(sub.tag)
-        if tag == "SimpleData":
-            k = normalize_persian(sub.attrib.get("name", "")).lower()
-            v = normalize_persian(sub.text or "")
-            if k and v:
-                fields[k] = v
-        elif tag == "Data":
-            k = normalize_persian(sub.attrib.get("name", "")).lower()
-            v = normalize_persian(child_text(sub, "value"))
-            if k and v:
-                fields[k] = v
-
-    if fields:
-        full_keys = (
-            "نام و نام خانوادگی", "نام کامل", "مالک", "نام مالک",
-            "بهره بردار", "نام بهره بردار", "صاحب", "owner", "farmer", "full_name", "fullname",
-        )
-        for fk in full_keys:
-            for k, v in fields.items():
-                if fk in k and PERSIAN_CHAR_RE.search(v):
-                    return v
-
-        first_val = ""
-        last_val = ""
-        for k, v in fields.items():
-            if not PERSIAN_CHAR_RE.search(v):
-                continue
-            if any(lk in k for lk in ("نام خانوادگی", "فامیلی", "شهرت", "family", "last")):
-                last_val = v
-            elif k in ("نام", "نام کوچک", "نام فرد", "first", "first_name", "fname"):
-                first_val = v
-        if first_val and last_val:
-            return f"{first_val} {last_val}"
-        if last_val:
-            return last_val
-
-    desc = child_text(elem, "description")
-    if desc:
-        plain = re.sub(r"<[^>]+>", "\n", desc)
-        for line in plain.splitlines():
-            clean_line = normalize_persian(line)
-            match = re.match(
-                r"^(?:نام\s*و\s*نام\s*خانوادگی|نام\s*مالک|مالک|بهره\s*بردار)\s*[:\-]\s*(.+)$",
-                clean_line,
-            )
-            if match:
-                candidate = match.group(1).strip()
-                if PERSIAN_CHAR_RE.search(candidate):
-                    return candidate
-
-    return None
-
-
 @dataclass
 class FarmerGroup:
     full_name: str
@@ -579,18 +708,24 @@ class FarmerGroup:
 
 
 class KmlVillageOrganizer:
-    def __init__(self, file_path: str):
+    def __init__(self, file_path: str, owner_field: Optional[str] = None):
         self.file_path = Path(file_path)
         self.kml_entry_name: str = "doc.kml"
         self.namespace: str = "http://www.opengis.net/kml/2.2"
         self.has_ownership_folder: bool = False
+        self.detected_fields: List[str] = []
         self.farmers: List[FarmerGroup] = []
         self.unclassified_items: List[ET.Element] = []
         self.letter_count: int = 0
         self.total_items: int = 0
 
+        self._sanitized_kml_bytes: bytes = b""
         self._root: Optional[ET.Element] = None
-        self._load()
+
+        raw_bytes = self._read_kml_bytes()
+        self._sanitized_kml_bytes = _sanitize_kml_xml(raw_bytes)
+        self.namespace = _register_namespaces(self._sanitized_kml_bytes)
+        self.reorganize(owner_field=owner_field)
 
     def _read_kml_bytes(self) -> bytes:
         suffix = self.file_path.suffix.lower()
@@ -616,10 +751,31 @@ class KmlVillageOrganizer:
                     return parent, nested
         return None, None
 
-    def _load(self):
-        raw_bytes = _sanitize_kml_xml(self._read_kml_bytes())
-        self.namespace = _register_namespaces(raw_bytes)
-        self._root = ET.fromstring(raw_bytes)
+    def _get_leaf_owner(
+        self, elem: ET.Element, owner_field: Optional[str], seen_fields: Dict[str, None]
+    ) -> Optional[str]:
+        fields = _extract_fields_from_leaf(elem)
+        for k in fields:
+            seen_fields.setdefault(k, None)
+
+        if owner_field:
+            return _pick_owner_from_fields(fields, forced_field=owner_field)
+
+        # اول از فیلدهای توصیفی (ExtendedData و جدول HTML داخل description) می‌خوانیم
+        owner = _pick_owner_from_fields(fields)
+        if owner:
+            return owner
+
+        # اگر فیلد توصیفی نبود، نام خود قطعه را بررسی می‌کنیم
+        name = normalize_persian(child_text(elem, "name"))
+        if name and PERSIAN_LETTER_RE.search(name) and name not in ("بدون نام", "سایر"):
+            return name
+
+        return None
+
+    def reorganize(self, owner_field: Optional[str] = None):
+        self._root = ET.fromstring(self._sanitized_kml_bytes)
+        seen_fields: Dict[str, None] = {}
 
         doc = None
         for child in self._root:
@@ -648,15 +804,16 @@ class KmlVillageOrganizer:
         metadata_children: List[ET.Element] = []
 
         if ownership_folder is not None and placement_parent is not None:
-            # ۱. بیرون کشیدن موارد از داخل پوشه حد مالکیت (و نگه‌داشتن متادیتای خود پوشه)
+            # ۱. بیرون کشیدن موارد از داخل پوشه حد مالکیت
             for child in list(ownership_folder):
                 tag = strip_ns(child.tag)
                 if tag == "Folder":
                     self._collect_folder(
-                        child, farmer_map, unclassified, existing_style_ids, hoisted_styles
+                        child, farmer_map, unclassified, existing_style_ids,
+                        hoisted_styles, owner_field, seen_fields,
                     )
                 elif tag in LEAF_TAGS:
-                    self._assign_leaf(child, farmer_map, unclassified)
+                    self._assign_leaf(child, farmer_map, unclassified, owner_field, seen_fields)
                 elif tag in STYLE_TAGS and child.attrib.get("id"):
                     key = (tag, child.attrib["id"])
                     if key not in existing_style_ids:
@@ -665,7 +822,7 @@ class KmlVillageOrganizer:
                 else:
                     ownership_metadata.append(copy.deepcopy(child))
 
-            # ۲. جمع‌آوری پوشه‌های الفبایی قبلیِ کنار حد مالکیت برای جلوگیری از تکراری شدن
+            # ۲. جمع‌آوری پوشه‌های الفبایی قبلیِ کنار حد مالکیت
             for child in list(placement_parent):
                 if child is ownership_folder:
                     ownership_idx = len(kept_children)
@@ -674,7 +831,8 @@ class KmlVillageOrganizer:
                     fname = normalize_persian(child_text(child, "name"))
                     if is_alphabet_folder_name(fname) or fname == UNCLASSIFIED_FOLDER_NAME:
                         self._collect_folder(
-                            child, farmer_map, unclassified, existing_style_ids, hoisted_styles
+                            child, farmer_map, unclassified, existing_style_ids,
+                            hoisted_styles, owner_field, seen_fields,
                         )
                     else:
                         kept_children.append(child)
@@ -685,12 +843,15 @@ class KmlVillageOrganizer:
                 tag = strip_ns(child.tag)
                 if tag == "Folder":
                     self._collect_folder(
-                        child, farmer_map, unclassified, existing_style_ids, hoisted_styles
+                        child, farmer_map, unclassified, existing_style_ids,
+                        hoisted_styles, owner_field, seen_fields,
                     )
                 elif tag in LEAF_TAGS:
-                    self._assign_leaf(child, farmer_map, unclassified)
+                    self._assign_leaf(child, farmer_map, unclassified, owner_field, seen_fields)
                 else:
                     metadata_children.append(copy.deepcopy(child))
+
+        self.detected_fields = list(seen_fields.keys())
 
         # ۳. مرتب‌سازی کشاورزان بر اساس الفبای فارسی فامیلی
         groups: List[FarmerGroup] = []
@@ -723,7 +884,7 @@ class KmlVillageOrganizer:
         self.letter_count = len(by_letter)
         self.total_items = sum(len(f.items) for f in self.farmers) + len(unclassified)
 
-        # ۴. ساخت پوشه‌های حروف الفبا و پوشه مجزای هر کشاورز داخل آن
+        # ۴. ساخت ساختار ۳ سطحی: پوشه حرف الفبا -> پوشه نام کشاورز -> فایل‌های زمین
         ns = self.namespace
         new_letter_folders: List[ET.Element] = []
 
@@ -752,7 +913,7 @@ class KmlVillageOrganizer:
                 other_folder.append(item)
             new_letter_folders.append(other_folder)
 
-        # ۵. قرار دادن پوشه‌های جدید کنار حد مالکیت (و نگه‌داشتن حد مالکیت سر جایش)
+        # ۵. قرار دادن پوشه‌های جدید کنار حد مالکیت
         if ownership_folder is not None and placement_parent is not None:
             for child in list(ownership_folder):
                 ownership_folder.remove(child)
@@ -795,6 +956,8 @@ class KmlVillageOrganizer:
         unclassified: List[ET.Element],
         existing_style_ids: Set[Tuple[str, str]],
         hoisted_styles: List[ET.Element],
+        owner_field: Optional[str],
+        seen_fields: Dict[str, None],
     ):
         fname = normalize_persian(child_text(folder, "name"))
         sub_folders: List[ET.Element] = []
@@ -815,36 +978,63 @@ class KmlVillageOrganizer:
         if sub_folders:
             for sub in sub_folders:
                 self._collect_folder(
-                    sub, farmer_map, unclassified, existing_style_ids, hoisted_styles
+                    sub, farmer_map, unclassified, existing_style_ids,
+                    hoisted_styles, owner_field, seen_fields,
                 )
             for leaf in leaf_items:
-                self._assign_leaf(leaf, farmer_map, unclassified)
+                self._assign_leaf(leaf, farmer_map, unclassified, owner_field, seen_fields)
             return
 
         if not leaf_items:
             return
 
+        leaf_owners = [
+            self._get_leaf_owner(leaf, owner_field, seen_fields) for leaf in leaf_items
+        ]
+        found_owners = {o for o in leaf_owners if o}
+
+        # اگر خود آیتم‌ها دارای مالکان مختلف باشند (یا ستون مالک انتخاب شده باشد)، بر اساس خود آیتم‌ها دسته‌بندی می‌کنیم
+        if owner_field or len(found_owners) >= 2:
+            for leaf, owner in zip(leaf_items, leaf_owners):
+                if owner:
+                    farmer_map.setdefault(owner, []).append(copy.deepcopy(leaf))
+                else:
+                    unclassified.append(copy.deepcopy(leaf))
+            return
+
+        if len(found_owners) == 1 and all(leaf_owners):
+            only_owner = next(iter(found_owners))
+            farmer_map.setdefault(only_owner, []).extend(copy.deepcopy(el) for el in leaf_items)
+            return
+
+        is_generic_container = any(w in fname for w in GENERIC_CONTAINER_WORDS)
         is_farmer_folder = (
             bool(fname)
-            and bool(PERSIAN_CHAR_RE.search(fname))
+            and bool(PERSIAN_LETTER_RE.search(fname))
             and not is_alphabet_folder_name(fname)
             and not is_ownership_folder_name(fname)
+            and not is_generic_container
             and fname not in ("سایر", UNCLASSIFIED_FOLDER_NAME)
         )
 
         if is_farmer_folder:
             farmer_map.setdefault(fname, []).extend(copy.deepcopy(el) for el in leaf_items)
         else:
-            for leaf in leaf_items:
-                self._assign_leaf(leaf, farmer_map, unclassified)
+            for leaf, owner in zip(leaf_items, leaf_owners):
+                if owner:
+                    farmer_map.setdefault(owner, []).append(copy.deepcopy(leaf))
+                else:
+                    unclassified.append(copy.deepcopy(leaf))
 
     def _assign_leaf(
         self,
         elem: ET.Element,
         farmer_map: Dict[str, List[ET.Element]],
         unclassified: List[ET.Element],
+        owner_field: Optional[str],
+        seen_fields: Dict[str, None],
     ):
-        owner = _extract_owner_from_leaf(elem)
+        owner = self._get_leaf_owner(elem, owner_field, seen_fields)
         if owner:
             farmer_map.setdefault(owner, []).append(copy.deepcopy(elem))
         else:
