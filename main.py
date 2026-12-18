@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QFileDialog,
     QHBoxLayout,
     QHeaderView,
@@ -40,7 +41,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("مرتب‌ساز الفبایی اراضی جهاد کشاورزی (KMZ)")
-        self.resize(1000, 640)
+        self.resize(1040, 650)
 
         self.organizer: Optional[KmlVillageOrganizer] = None
         self.filtered_farmers: List[FarmerGroup] = []
@@ -55,7 +56,7 @@ class MainWindow(QMainWindow):
         layout.setSpacing(12)
         layout.setContentsMargins(16, 16, 16, 16)
 
-        # انتخاب فایل ورودی
+        # انتخاب فایل ورودی و ستون نام مالک
         top_bar = QHBoxLayout()
         self.btn_open = QPushButton("📂 انتخاب فایل KMZ / KML روستا")
         self.btn_open.setMinimumHeight(40)
@@ -64,8 +65,18 @@ class MainWindow(QMainWindow):
         self.lbl_file = QLabel("هنوز فایلی انتخاب نشده است.")
         self.lbl_file.setStyleSheet("color: #555; font-weight: bold;")
 
+        lbl_field = QLabel("ستون نام مالک:")
+        self.combo_owner_field = QComboBox()
+        self.combo_owner_field.setMinimumWidth(180)
+        self.combo_owner_field.setMinimumHeight(34)
+        self.combo_owner_field.addItem("تشخیص خودکار", None)
+        self.combo_owner_field.setEnabled(False)
+        self.combo_owner_field.currentIndexChanged.connect(self.on_owner_field_changed)
+
         top_bar.addWidget(self.btn_open)
         top_bar.addWidget(self.lbl_file, stretch=1)
+        top_bar.addWidget(lbl_field)
+        top_bar.addWidget(self.combo_owner_field)
         layout.addLayout(top_bar)
 
         # جستجو و دکمه ذخیره خروجی مرتب‌شده
@@ -140,7 +151,25 @@ class MainWindow(QMainWindow):
         has_data = bool(organizer.farmers or organizer.unclassified_items)
         self.btn_save.setEnabled(has_data)
 
+        self.combo_owner_field.blockSignals(True)
+        self.combo_owner_field.clear()
+        self.combo_owner_field.addItem("تشخیص خودکار", None)
+        for field_name in organizer.detected_fields:
+            self.combo_owner_field.addItem(field_name, field_name)
+        self.combo_owner_field.setCurrentIndex(0)
+        self.combo_owner_field.setEnabled(len(organizer.detected_fields) > 0)
+        self.combo_owner_field.blockSignals(False)
+
         self.search_input.clear()
+        self.apply_filter()
+
+    def on_owner_field_changed(self):
+        if not self.organizer:
+            return
+        selected_field = self.combo_owner_field.currentData()
+        self.organizer.reorganize(owner_field=selected_field)
+        self.saved_output_path = None
+        self.btn_launch.setEnabled(False)
         self.apply_filter()
 
     def apply_filter(self):
