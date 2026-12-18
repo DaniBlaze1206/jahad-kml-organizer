@@ -52,6 +52,15 @@ PLACEMARK_POST_STYLE_TAGS = {
     "MultiTrack",
 }
 
+KNOWN_PREFIX_URIS = {
+    "gx": "http://www.google.com/kml/ext/2.2",
+    "kml": "http://www.opengis.net/kml/2.2",
+    "atom": "http://www.w3.org/2005/Atom",
+    "xsi": "http://www.w3.org/2001/XMLSchema-instance",
+    "xal": "urn:oasis:names:tc:ciq:xsdschema:xAL:2.0",
+    "xlink": "http://www.w3.org/1999/xlink",
+}
+
 # تنظیمات ظاهری خط مرز زمین‌ها (فرمت رنگ KML به صورت AABBGGRR است)
 PARCEL_LINE_COLOR = "ff0000ff"  # قرمز کاملاً مات
 PARCEL_LINE_WIDTH = "2"
@@ -374,6 +383,86 @@ def _apply_parcel_boundary_styles(
     return new_style_elements
 
 
+def _sanitize_kml_xml(raw_bytes: bytes) -> bytes:
+    """تعریف خودکار پیشوندهای تعریف‌نشده (unbound prefix) در تگ ریشه KML"""
+    try:
+        text = raw_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw_bytes.decode("cp1256", errors="replace")
+
+    text = re.sub(
+        r'(<\?xml\b[^>]*\bencoding\s*=\s*)(["\'])[^"\']+\2',
+        r'\1"UTF-8"',
+        text,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+
+    # پیدا کردن موقعیت تگ ریشه (رد شدن از هدر XML و کامنت‌ها)
+    pos = 0
+    n = len(text)
+    while pos < n:
+        ws = re.match(r"\s+", text[pos:])
+        if ws:
+            pos += ws.end()
+            continue
+        if text.startswith("<?", pos):
+            end = text.find("?>", pos + 2)
+            if end == -1:
+                break
+            pos = end + 2
+            continue
+        if text.startswith("<!--", pos):
+            end = text.find("-->", pos + 4)
+            if end == -1:
+                break
+            pos = end + 3
+            continue
+        if text.startswith("<!", pos):
+            end = text.find(">", pos + 2)
+            if end == -1:
+                break
+            pos = end + 1
+            continue
+        break
+
+    gt_idx = text.find(">", pos)
+    if pos >= n or gt_idx == -1 or text[pos] != "<":
+        return text.encode("utf-8")
+
+    root_tag = text[pos : gt_idx + 1]
+    root_declared = set(re.findall(r"\bxmlns:([A-Za-z_][\w.-]*)\s*=", root_tag))
+
+    # اسکن کل فایل (به‌جز CDATA و کامنت‌ها) برای پیدا کردن پیشوندهای استفاده‌شده
+    scan_text = re.sub(r"<!\[CDATA\[.*?\]\]>", "", text, flags=re.DOTALL)
+    scan_text = re.sub(r"<!--.*?-->", "", scan_text, flags=re.DOTALL)
+
+    used_prefixes: Set[str] = set(
+        re.findall(r"</?([A-Za-z_][\w.-]*):[A-Za-z_][\w.-]*", scan_text)
+    )
+    for tag_match in re.finditer(r"<(?![/?!])[^>]+>", scan_text):
+        tag_body = re.sub(r'"[^"]*"|\'[^\']*\'', "", tag_match.group(0))
+        used_prefixes.update(
+            re.findall(r"\s([A-Za-z_][\w.-]*):[A-Za-z_][\w.-]*\s*=", tag_body)
+        )
+
+    missing = used_prefixes - root_declared - {"xml", "xmlns"}
+    if missing:
+        file_uris = dict(
+            re.findall(
+                r'\bxmlns:([A-Za-z_][\w.-]*)\s*=\s*["\']([^"\']+)["\']', scan_text
+            )
+        )
+        decls = " ".join(
+            f'xmlns:{p}="{file_uris.get(p) or KNOWN_PREFIX_URIS.get(p) or f"http://local.kml/ns/{p}"}"'
+            for p in sorted(missing)
+        )
+        insert_pos = gt_idx - 1 if text[gt_idx - 1] == "/" else gt_idx
+        text = f"{text[:insert_pos]} {decls}{text[insert_pos:]}"
+
+    return text.encode("utf-8")
+
+
 def _register_namespaces(raw_bytes: bytes) -> str:
     """ثبت namespaceهای اصلی فایل (مثل gx و atom) برای حفظ سازگاری XML در Google Earth"""
     default_ns = "http://www.opengis.net/kml/2.2"
@@ -528,7 +617,7 @@ class KmlVillageOrganizer:
         return None, None
 
     def _load(self):
-        raw_bytes = self._read_kml_bytes().lstrip(b"\xef\xbb\xbf")
+        raw_bytes = _sanitize_kml_xml(self._read_kml_bytes())
         self.namespace = _register_namespaces(raw_bytes)
         self._root = ET.fromstring(raw_bytes)
 
