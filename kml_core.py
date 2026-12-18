@@ -90,6 +90,77 @@ GENERIC_CONTAINER_WORDS = (
     "روستا", "اراضی", "قطعات", "محدوده", "لایه", "پلاک", "نقشه", "زمین",
 )
 
+HONORIFIC_WORDS = {"آقای", "خانم", "بانو", "سرکار", "جناب", "مهندس", "دکتر"}
+
+COMPOUND_SURNAME_SUFFIXES = {
+    "اصل", "پور", "زاده", "نژاد", "نیا", "فر", "مقدم", "ثانی",
+    "نسب", "بخش", "آزاد", "راد", "کیا", "مهر", "فرد", "تبار",
+    "منش", "دوست", "طلب", "خواه", "آباد", "آبادی", "وند", "لو",
+}
+
+SURNAME_ENDINGS = (
+    "پور", "زاده", "نژاد", "نیا", "فر", "وند", "لو", "یان", "بخش",
+    "مهر", "منش", "آباد", "آبادی", "طلب", "خواه", "دوست", "تبار",
+    "نسب", "اصل", "مقدم", "راد", "کیا", "فرد",
+)
+
+COMMON_FIRST_NAMES = {
+    "محمد", "علی", "حسن", "حسین", "رضا", "احمد", "محمود", "مهدی", "اکبر", "اصغر",
+    "عباس", "ابراهیم", "اسماعیل", "یوسف", "داود", "داوود", "جواد", "سعید", "حمید",
+    "مجید", "وحید", "رسول", "مصطفی", "مرتضی", "محسن", "حیدر", "قاسم", "کاظم", "ناصر",
+    "منصور", "مسعود", "کریم", "رحیم", "رحمان", "جعفر", "صادق", "باقر", "تقی", "نقی",
+    "هادی", "مجتبی", "خالد", "انور", "عمر", "عثمان", "صلاح", "کمال", "جمال", "جلال",
+    "طاهر", "قادر", "رشید", "فرهاد", "بهرام", "شهرام", "کیوان", "آرش", "بابک", "پرویز",
+    "داریوش", "نادر", "بهروز", "فیروز", "ایرج", "پیمان", "سامان", "کامران", "مهران",
+    "فریدون", "هوشنگ", "منوچهر", "جمشید", "خسرو", "بهمن", "فرید", "شریف", "لطیف",
+    "امین", "امیر", "ارسلان", "عزیز", "غلام", "غلامرضا", "محمدرضا", "علیرضا", "حمیدرضا",
+    "احمدرضا", "غلامحسین", "غلامعلی", "محمدحسین", "محمدعلی", "عبدالله", "عبدالرحمن",
+    "عبدالرحیم", "عبدالکریم", "اسدالله", "نصرالله", "یدالله", "قدرت", "حشمت", "عزت",
+    "نصرت", "کرم", "مراد", "نبی", "ولی", "توفیق", "شفیق", "رفیق", "سلیمان", "لقمان",
+    "ایوب", "یعقوب", "موسی", "عیسی", "یحیی", "زکریا", "سلمان", "شهاب", "سهراب", "سیاوش",
+    "فرشاد", "فرشید", "افشین", "آرمین", "سجاد", "میلاد", "میثم", "یاسر", "عرفان", "احسان",
+    "پویا", "پارسا", "سینا", "نیما", "شایان", "رامین", "شروین", "کاوه", "هیوا", "هیمن",
+    "زانیار", "سوران", "شیروان", "نریمان", "بختیار", "اسکندر", "تیمور", "صمد", "احد",
+    "بهزاد", "مهرداد", "فرزاد", "شهروز", "کیومرث", "الیاس", "ادریس", "صفدر", "قنبر",
+    "عسگر", "عسکر", "اسد", "صفر", "رجب", "شعبان", "رمضان", "فاطمه", "زهرا", "مریم",
+    "زینب", "معصومه", "رقیه", "خدیجه", "لیلا", "سمیه", "طاهره", "صغری", "کبری", "سکینه",
+    "آمنه", "حلیمه", "نرگس", "نسرین", "نسترن", "پریسا", "مهسا", "سارا", "نگار", "نازنین",
+    "فرشته", "پروین", "مهین", "شهین", "شیرین", "سیمین", "اکرم", "اعظم", "اشرف", "عصمت",
+    "عفت", "صدیقه", "طیبه", "مرضیه", "راضیه", "انسیه", "الهام", "الناز", "مهناز", "شهناز",
+    "فرحناز", "فرزانه", "افسانه", "عایشه", "آرزو", "بهاره", "شبنم", "شیوا", "مینا", "میترا",
+    "زیبا", "رویا", "رعنا", "کیمیا", "هانیه", "هستی", "سمیرا", "سپیده", "سحر", "مژگان",
+    "توران", "کوکب", "گوهر", "نجمه", "نفیسه", "فهیمه", "فریبا", "فائزه", "محبوبه", "منیره",
+    "منیژه", "ملیحه", "شقایق", "صبا", "عاطفه", "لادن", "لاله", "مرجان", "مهتاب", "ندا",
+    "نوشین", "نیلوفر", "وحیده", "سعیده", "حمیده", "مجیده",
+}
+
+EXPLICIT_FULL_NAME_KEYS = (
+    "نام و نام خانوادگی", "نام نام خانوادگی", "نام و فامیلی", "نام فامیلی",
+    "نام و شهرت", "نام شهرت", "نام کامل",
+    "full name", "fullname", "name family", "nam famil", "nam family",
+    "name famil", "nam va famil",
+)
+
+LAST_NAME_KEYS = (
+    "نام خانوادگی", "خانوادگی", "فامیلی", "فامیل", "شهرت",
+    "family", "famil", "last name", "lastname", "lname", "l name", "surname", "shohrat",
+)
+
+FIRST_NAME_KEYS = {
+    "نام", "نام کوچک", "نام فرد", "نام شخص",
+    "نام مالک", "نام بهره بردار", "نام کشاورز", "نام متصرف", "نام صاحب",
+    "first", "first name", "firstname", "fname", "f name", "nam", "name",
+    "nam malek", "name malek",
+}
+
+SINGLE_OWNER_KEYS = (
+    "نام مالک", "نام بهره بردار", "نام کشاورز", "نام متصرف", "نام صاحب",
+    "مالک", "بهره بردار", "کشاورز", "متصرف", "صاحب زمین", "صاحب ملک",
+    "owner name", "owner", "farmer name", "farmer",
+    "malek", "nam malek", "name malek", "bahrebardar", "bahre bardar",
+    "saheb", "motesaref",
+)
+
 
 def normalize_persian(text: str) -> str:
     if not text:
@@ -134,17 +205,85 @@ def is_ownership_folder_name(name: str) -> bool:
     return "حدمالکیت" in norm or "حدودمالکیت" in norm
 
 
-def extract_last_name(full_name: str) -> str:
-    """استخراج نام خانوادگی از ساختار (نام + نام خانوادگی) بدون خطا روی اعداد فارسی"""
-    cleaned = normalize_persian(PARENS_RE.sub(" ", full_name))
-    letter_tokens: List[str] = []
+def _extract_persian_tokens(text: str) -> List[str]:
+    cleaned = normalize_persian(PARENS_RE.sub(" ", text))
+    tokens: List[str] = []
     for raw_tok in cleaned.split(" "):
         trimmed = EDGE_NON_LETTER_RE.sub("", raw_tok)
         if trimmed and PERSIAN_LETTER_RE.search(trimmed):
-            letter_tokens.append(trimmed)
-    if letter_tokens:
-        return letter_tokens[-1]
-    return ""
+            tokens.append(trimmed)
+    while len(tokens) > 1 and tokens[0] in HONORIFIC_WORDS:
+        tokens.pop(0)
+    return tokens
+
+
+def _looks_like_surname(token: str) -> int:
+    if any(token.endswith(end) and len(token) > len(end) + 1 for end in SURNAME_ENDINGS):
+        return 2
+    if len(token) >= 5 and token.endswith("ی") and token not in COMMON_FIRST_NAMES:
+        return 1
+    return 0
+
+
+def detect_name_order(names: List[str]) -> str:
+    """تشخیص خودکار ترتیب نام‌ها در فایل روستا: 'first_last' یا 'last_first'"""
+    first_last_score = 0
+    last_first_score = 0
+
+    for full_name in names:
+        cleaned = normalize_persian(PARENS_RE.sub(" ", full_name))
+        if "،" in cleaned or "," in cleaned:
+            parts = [p.strip() for p in re.split(r"[،,]", cleaned, maxsplit=1)]
+            if len(parts) == 2 and PERSIAN_LETTER_RE.search(parts[0]) and PERSIAN_LETTER_RE.search(parts[1]):
+                last_first_score += 3
+                continue
+
+        tokens = _extract_persian_tokens(full_name)
+        if len(tokens) < 2:
+            continue
+
+        first_tok = tokens[0]
+        last_tok = tokens[-1]
+
+        if first_tok in COMMON_FIRST_NAMES:
+            first_last_score += 2
+        if last_tok in COMMON_FIRST_NAMES:
+            last_first_score += 2
+
+        first_last_score += _looks_like_surname(last_tok)
+        last_first_score += _looks_like_surname(first_tok)
+
+    if last_first_score > first_last_score:
+        return "last_first"
+    return "first_last"
+
+
+def extract_last_name(full_name: str, name_order: str = "first_last") -> str:
+    """استخراج نام خانوادگی بر اساس ترتیب نام‌ها (first_last یا last_first)"""
+    cleaned = normalize_persian(PARENS_RE.sub(" ", full_name))
+
+    # در حالت ویرگول (مثل «درخشان، خالد»)، بخش قبل از ویرگول نام خانوادگی است
+    if name_order != "first_last" and ("،" in cleaned or "," in cleaned):
+        before_comma = re.split(r"[،,]", cleaned, maxsplit=1)[0]
+        comma_tokens = _extract_persian_tokens(before_comma)
+        if comma_tokens:
+            return " ".join(comma_tokens)
+
+    tokens = _extract_persian_tokens(full_name)
+    if not tokens:
+        return ""
+    if len(tokens) == 1:
+        return tokens[0]
+
+    if name_order == "last_first":
+        if len(tokens) >= 3 and tokens[1] in COMPOUND_SURNAME_SUFFIXES:
+            return f"{tokens[0]} {tokens[1]}"
+        return tokens[0]
+
+    # حالت first_last (نام + نام خانوادگی)
+    if len(tokens) >= 3 and tokens[-1] in COMPOUND_SURNAME_SUFFIXES:
+        return f"{tokens[-2]} {tokens[-1]}"
+    return tokens[-1]
 
 
 def get_letter_folder(last_name: str) -> str:
@@ -270,22 +409,27 @@ def _is_non_owner_key(norm_key: str) -> bool:
     return False
 
 
+def _matches_explicit_full_key(nk: str) -> bool:
+    return any(fk == nk or fk in nk for fk in EXPLICIT_FULL_NAME_KEYS)
+
+
 def _pick_owner_from_fields(
     fields: Dict[str, str], forced_field: Optional[str] = None
-) -> Optional[str]:
+) -> Tuple[Optional[str], Optional[str]]:
+    """بازگرداندن (نام کامل مالک، نام خانوادگی صریح در صورت وجود ستون مجزا)"""
     if not fields:
-        return None
+        return None, None
 
     if forced_field:
         if forced_field in fields:
             val = normalize_persian(fields[forced_field])
-            return val if PERSIAN_LETTER_RE.search(val) else None
+            return (val, None) if PERSIAN_LETTER_RE.search(val) else (None, None)
         forced_norm = normalize_field_key(forced_field)
         for raw_k, raw_v in fields.items():
             if normalize_field_key(raw_k) == forced_norm:
                 val = normalize_persian(raw_v)
-                return val if PERSIAN_LETTER_RE.search(val) else None
-        return None
+                return (val, None) if PERSIAN_LETTER_RE.search(val) else (None, None)
+        return None, None
 
     norm_entries: List[Tuple[str, str]] = []
     for raw_k, raw_v in fields.items():
@@ -297,50 +441,45 @@ def _pick_owner_from_fields(
             continue
         norm_entries.append((nk, val))
 
-    # ۱. کلیدهای صریح نام کامل مالک / بهره‌بردار
-    full_name_keys = (
-        "نام و نام خانوادگی", "نام نام خانوادگی", "نام و فامیلی", "نام فامیلی",
-        "نام و شهرت", "نام شهرت", "نام کامل", "نام مالک", "نام بهره بردار",
-        "نام کشاورز", "نام متصرف", "نام صاحب", "مالک", "بهره بردار",
-        "کشاورز", "متصرف", "صاحب زمین", "صاحب ملک",
-        "full name", "fullname", "owner name", "owner", "farmer name", "farmer",
-        "malek", "nam malek", "name malek", "bahrebardar", "bahre bardar",
-        "name family", "nam famil", "nam family", "name famil", "nam va famil",
-        "saheb", "motesaref",
-    )
-    for target in full_name_keys:
-        for nk, val in norm_entries:
-            if nk == target or target in nk:
-                return val
-
-    # ۲. ترکیب فیلدهای جداگانه نام + نام خانوادگی
+    # ۱. بررسی وجود دو ستون جداگانه (نام + نام خانوادگی)
     first_val = ""
+    first_key = ""
     last_val = ""
-    last_keys = (
-        "نام خانوادگی", "خانوادگی", "فامیلی", "فامیل", "شهرت",
-        "family", "famil", "last name", "lastname", "lname", "l name", "surname", "shohrat",
-    )
-    first_exact = {
-        "نام", "نام کوچک", "نام فرد", "نام شخص",
-        "first", "first name", "firstname", "fname", "f name", "nam", "name",
-    }
+    last_key = ""
 
     for nk, val in norm_entries:
-        if not last_val and any(lk == nk or lk in nk for lk in last_keys):
+        if _matches_explicit_full_key(nk):
+            continue
+        if not last_val and any(lk == nk or lk in nk for lk in LAST_NAME_KEYS):
             last_val = val
-        elif not first_val and nk in first_exact:
+            last_key = nk
+        elif not first_val and nk in FIRST_NAME_KEYS:
             first_val = val
+            first_key = nk
 
-    if first_val and last_val:
+    if first_val and last_val and first_key != last_key:
         if last_val in first_val:
-            return first_val
-        return f"{first_val} {last_val}"
-    if last_val:
-        return last_val
-    if first_val:
-        return first_val
+            return first_val, last_val
+        return f"{first_val} {last_val}", last_val
 
-    return None
+    # ۲. کلیدهای صریح نام کامل (نام و نام خانوادگی)
+    for target in EXPLICIT_FULL_NAME_KEYS:
+        for nk, val in norm_entries:
+            if nk == target or target in nk:
+                return val, (last_val or None)
+
+    # ۳. کلیدهای تک‌ستونه مالک / بهره‌بردار
+    for target in SINGLE_OWNER_KEYS:
+        for nk, val in norm_entries:
+            if nk == target or target in nk:
+                return val, (last_val or None)
+
+    if last_val:
+        return last_val, last_val
+    if first_val:
+        return first_val, None
+
+    return None, None
 
 
 def _unique_style_id(base_id: str, used_ids: Set[str]) -> str:
@@ -708,12 +847,18 @@ class FarmerGroup:
 
 
 class KmlVillageOrganizer:
-    def __init__(self, file_path: str, owner_field: Optional[str] = None):
+    def __init__(
+        self,
+        file_path: str,
+        owner_field: Optional[str] = None,
+        name_order: str = "auto",
+    ):
         self.file_path = Path(file_path)
         self.kml_entry_name: str = "doc.kml"
         self.namespace: str = "http://www.opengis.net/kml/2.2"
         self.has_ownership_folder: bool = False
         self.detected_fields: List[str] = []
+        self.detected_name_order: str = "first_last"
         self.farmers: List[FarmerGroup] = []
         self.unclassified_items: List[ET.Element] = []
         self.letter_count: int = 0
@@ -725,7 +870,7 @@ class KmlVillageOrganizer:
         raw_bytes = self._read_kml_bytes()
         self._sanitized_kml_bytes = _sanitize_kml_xml(raw_bytes)
         self.namespace = _register_namespaces(self._sanitized_kml_bytes)
-        self.reorganize(owner_field=owner_field)
+        self.reorganize(owner_field=owner_field, name_order=name_order)
 
     def _read_kml_bytes(self) -> bytes:
         suffix = self.file_path.suffix.lower()
@@ -753,7 +898,7 @@ class KmlVillageOrganizer:
 
     def _get_leaf_owner(
         self, elem: ET.Element, owner_field: Optional[str], seen_fields: Dict[str, None]
-    ) -> Optional[str]:
+    ) -> Tuple[Optional[str], Optional[str]]:
         fields = _extract_fields_from_leaf(elem)
         for k in fields:
             seen_fields.setdefault(k, None)
@@ -761,19 +906,17 @@ class KmlVillageOrganizer:
         if owner_field:
             return _pick_owner_from_fields(fields, forced_field=owner_field)
 
-        # اول از فیلدهای توصیفی (ExtendedData و جدول HTML داخل description) می‌خوانیم
-        owner = _pick_owner_from_fields(fields)
+        owner, explicit_last = _pick_owner_from_fields(fields)
         if owner:
-            return owner
+            return owner, explicit_last
 
-        # اگر فیلد توصیفی نبود، نام خود قطعه را بررسی می‌کنیم
         name = normalize_persian(child_text(elem, "name"))
         if name and PERSIAN_LETTER_RE.search(name) and name not in ("بدون نام", "سایر"):
-            return name
+            return name, None
 
-        return None
+        return None, None
 
-    def reorganize(self, owner_field: Optional[str] = None):
+    def reorganize(self, owner_field: Optional[str] = None, name_order: str = "auto"):
         self._root = ET.fromstring(self._sanitized_kml_bytes)
         seen_fields: Dict[str, None] = {}
 
@@ -796,6 +939,7 @@ class KmlVillageOrganizer:
 
         hoisted_styles: List[ET.Element] = []
         farmer_map: Dict[str, List[ET.Element]] = {}
+        explicit_last_map: Dict[str, str] = {}
         unclassified: List[ET.Element] = []
 
         ownership_metadata: List[ET.Element] = []
@@ -809,11 +953,13 @@ class KmlVillageOrganizer:
                 tag = strip_ns(child.tag)
                 if tag == "Folder":
                     self._collect_folder(
-                        child, farmer_map, unclassified, existing_style_ids,
-                        hoisted_styles, owner_field, seen_fields,
+                        child, farmer_map, explicit_last_map, unclassified,
+                        existing_style_ids, hoisted_styles, owner_field, seen_fields,
                     )
                 elif tag in LEAF_TAGS:
-                    self._assign_leaf(child, farmer_map, unclassified, owner_field, seen_fields)
+                    self._assign_leaf(
+                        child, farmer_map, explicit_last_map, unclassified, owner_field, seen_fields
+                    )
                 elif tag in STYLE_TAGS and child.attrib.get("id"):
                     key = (tag, child.attrib["id"])
                     if key not in existing_style_ids:
@@ -831,8 +977,8 @@ class KmlVillageOrganizer:
                     fname = normalize_persian(child_text(child, "name"))
                     if is_alphabet_folder_name(fname) or fname == UNCLASSIFIED_FOLDER_NAME:
                         self._collect_folder(
-                            child, farmer_map, unclassified, existing_style_ids,
-                            hoisted_styles, owner_field, seen_fields,
+                            child, farmer_map, explicit_last_map, unclassified,
+                            existing_style_ids, hoisted_styles, owner_field, seen_fields,
                         )
                     else:
                         kept_children.append(child)
@@ -843,22 +989,35 @@ class KmlVillageOrganizer:
                 tag = strip_ns(child.tag)
                 if tag == "Folder":
                     self._collect_folder(
-                        child, farmer_map, unclassified, existing_style_ids,
-                        hoisted_styles, owner_field, seen_fields,
+                        child, farmer_map, explicit_last_map, unclassified,
+                        existing_style_ids, hoisted_styles, owner_field, seen_fields,
                     )
                 elif tag in LEAF_TAGS:
-                    self._assign_leaf(child, farmer_map, unclassified, owner_field, seen_fields)
+                    self._assign_leaf(
+                        child, farmer_map, explicit_last_map, unclassified, owner_field, seen_fields
+                    )
                 else:
                     metadata_children.append(copy.deepcopy(child))
 
         self.detected_fields = list(seen_fields.keys())
+
+        # تشخیص خودکار یا اعمال ترتیب انتخاب‌شده توسط کاربر
+        if name_order == "auto":
+            names_to_detect = [n for n in farmer_map if n not in explicit_last_map]
+            effective_order = detect_name_order(names_to_detect)
+        else:
+            effective_order = name_order
+        self.detected_name_order = effective_order
 
         # ۳. مرتب‌سازی کشاورزان بر اساس الفبای فارسی فامیلی
         groups: List[FarmerGroup] = []
         for full_name, items in farmer_map.items():
             if not items:
                 continue
-            last_name = extract_last_name(full_name)
+            if name_order == "auto" and full_name in explicit_last_map:
+                last_name = explicit_last_map[full_name]
+            else:
+                last_name = extract_last_name(full_name, name_order=effective_order)
             letter = get_letter_folder(last_name)
             if letter == UNCLASSIFIED_FOLDER_NAME:
                 unclassified.extend(items)
@@ -953,6 +1112,7 @@ class KmlVillageOrganizer:
         self,
         folder: ET.Element,
         farmer_map: Dict[str, List[ET.Element]],
+        explicit_last_map: Dict[str, str],
         unclassified: List[ET.Element],
         existing_style_ids: Set[Tuple[str, str]],
         hoisted_styles: List[ET.Element],
@@ -978,33 +1138,40 @@ class KmlVillageOrganizer:
         if sub_folders:
             for sub in sub_folders:
                 self._collect_folder(
-                    sub, farmer_map, unclassified, existing_style_ids,
-                    hoisted_styles, owner_field, seen_fields,
+                    sub, farmer_map, explicit_last_map, unclassified,
+                    existing_style_ids, hoisted_styles, owner_field, seen_fields,
                 )
             for leaf in leaf_items:
-                self._assign_leaf(leaf, farmer_map, unclassified, owner_field, seen_fields)
+                self._assign_leaf(
+                    leaf, farmer_map, explicit_last_map, unclassified, owner_field, seen_fields
+                )
             return
 
         if not leaf_items:
             return
 
-        leaf_owners = [
+        leaf_results = [
             self._get_leaf_owner(leaf, owner_field, seen_fields) for leaf in leaf_items
         ]
-        found_owners = {o for o in leaf_owners if o}
+        found_owners = {owner for owner, _ in leaf_results if owner}
 
-        # اگر خود آیتم‌ها دارای مالکان مختلف باشند (یا ستون مالک انتخاب شده باشد)، بر اساس خود آیتم‌ها دسته‌بندی می‌کنیم
         if owner_field or len(found_owners) >= 2:
-            for leaf, owner in zip(leaf_items, leaf_owners):
+            for leaf, (owner, exp_last) in zip(leaf_items, leaf_results):
                 if owner:
                     farmer_map.setdefault(owner, []).append(copy.deepcopy(leaf))
+                    if exp_last and owner not in explicit_last_map:
+                        explicit_last_map[owner] = exp_last
                 else:
                     unclassified.append(copy.deepcopy(leaf))
             return
 
-        if len(found_owners) == 1 and all(leaf_owners):
+        if len(found_owners) == 1 and all(owner for owner, _ in leaf_results):
             only_owner = next(iter(found_owners))
             farmer_map.setdefault(only_owner, []).extend(copy.deepcopy(el) for el in leaf_items)
+            for _, exp_last in leaf_results:
+                if exp_last and only_owner not in explicit_last_map:
+                    explicit_last_map[only_owner] = exp_last
+                    break
             return
 
         is_generic_container = any(w in fname for w in GENERIC_CONTAINER_WORDS)
@@ -1020,9 +1187,11 @@ class KmlVillageOrganizer:
         if is_farmer_folder:
             farmer_map.setdefault(fname, []).extend(copy.deepcopy(el) for el in leaf_items)
         else:
-            for leaf, owner in zip(leaf_items, leaf_owners):
+            for leaf, (owner, exp_last) in zip(leaf_items, leaf_results):
                 if owner:
                     farmer_map.setdefault(owner, []).append(copy.deepcopy(leaf))
+                    if exp_last and owner not in explicit_last_map:
+                        explicit_last_map[owner] = exp_last
                 else:
                     unclassified.append(copy.deepcopy(leaf))
 
@@ -1030,13 +1199,16 @@ class KmlVillageOrganizer:
         self,
         elem: ET.Element,
         farmer_map: Dict[str, List[ET.Element]],
+        explicit_last_map: Dict[str, str],
         unclassified: List[ET.Element],
         owner_field: Optional[str],
         seen_fields: Dict[str, None],
     ):
-        owner = self._get_leaf_owner(elem, owner_field, seen_fields)
+        owner, exp_last = self._get_leaf_owner(elem, owner_field, seen_fields)
         if owner:
             farmer_map.setdefault(owner, []).append(copy.deepcopy(elem))
+            if exp_last and owner not in explicit_last_map:
+                explicit_last_map[owner] = exp_last
         else:
             unclassified.append(copy.deepcopy(elem))
 
